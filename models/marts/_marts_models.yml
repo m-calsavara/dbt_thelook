@@ -1,0 +1,34 @@
+version: 2
+
+models:
+  - name: fct_order_items
+    description: Um registro por item de pedido, com custo e margem bruta.
+    columns:
+      - name: order_item_id
+        data_tests: [unique, not_null]
+      - name: is_revenue
+        description: Falso para itens cancelados ou devolvidos.
+
+  - name: fct_orders
+    description: Um registro por pedido, com totais calculados a partir dos itens.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: user_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_users')
+                field: user_id
+
+  - name: dim_products
+    description: Um registro por produto, com margem unitária.
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+
+  - name: dim_users
+    description: Um registro por cliente, com métricas de pedidos e LTV (exclui cancelados/devolvidos).
+    columns:
+      - name: user_id
+        data_tests: [unique, not_null]

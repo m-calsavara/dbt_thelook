@@ -1,0 +1,52 @@
+version: 2
+
+models:
+  - name: stg_orders
+    description: Um registro por pedido.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: user_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_users')
+                field: user_id
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Processing', 'Shipped', 'Complete', 'Cancelled', 'Returned']
+
+  - name: stg_order_items
+    description: Um registro por item de pedido.
+    columns:
+      - name: order_item_id
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+      - name: product_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_products')
+                field: product_id
+
+  - name: stg_products
+    description: Um registro por produto.
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+
+  - name: stg_users
+    description: Um registro por cliente.
+    columns:
+      - name: user_id
+        data_tests: [unique, not_null]
