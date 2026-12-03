@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: stg_orders
-    description: Um registro por pedido.
+    description: One row per order.
     columns:
       - name: order_id
         data_tests: [unique, not_null]
@@ -20,7 +20,7 @@ models:
                 values: ['Processing', 'Shipped', 'Complete', 'Cancelled', 'Returned']
 
   - name: stg_order_items
-    description: Um registro por item de pedido.
+    description: One row per order item.
     columns:
       - name: order_item_id
         data_tests: [unique, not_null]
@@ -40,13 +40,13 @@ models:
                 field: product_id
 
   - name: stg_products
-    description: Um registro por produto.
+    description: One row per product.
     columns:
       - name: product_id
         data_tests: [unique, not_null]
 
   - name: stg_users
-    description: Um registro por cliente.
+    description: One row per customer.
     columns:
       - name: user_id
         data_tests: [unique, not_null]

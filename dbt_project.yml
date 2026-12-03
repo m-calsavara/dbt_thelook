@@ -6,7 +6,7 @@ seed-paths: ["seeds"]
 model-paths: ["models"]
 macro-paths: ["macros"]
 vars:
-  # Requer billing no BigQuery (MERGE não é permitido no sandbox)
+  # Requires BigQuery billing (MERGE is not allowed in the sandbox)
   enable_incremental: false
   order_items_lookback_days: 14
 

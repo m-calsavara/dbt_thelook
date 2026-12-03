@@ -9,14 +9,14 @@
     )
 }}
 
--- Incremental desligado por padrão: o sandbox do BigQuery (sem billing) não
--- permite MERGE. Com billing ativo, defina `enable_incremental: true` em
--- dbt_project.yml (vars) ou rode com --vars '{enable_incremental: true}'.
+-- Incremental is off by default: the BigQuery sandbox (no billing) does not
+-- allow MERGE. With billing enabled, set `enable_incremental: true` in
+-- dbt_project.yml (vars) or run with --vars '{enable_incremental: true}'.
 --
--- O status de um item muda até ~10 dias após a criação (envio, entrega,
--- devolução, cancelamento sem timestamp). Por isso, a cada execução
--- reprocessamos uma janela de `order_items_lookback_days` dias contada a
--- partir do maior created_at já carregado, e o merge sobrescreve as linhas.
+-- An item's status can change up to ~10 days after creation (shipped,
+-- delivered, returned, or cancelled with no timestamp). So each run
+-- reprocesses a window of `order_items_lookback_days` days counted back from
+-- the latest created_at already loaded, and the merge overwrites those rows.
 
 with order_items as (
     select * from {{ ref('stg_order_items') }}
