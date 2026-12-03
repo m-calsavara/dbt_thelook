@@ -5,6 +5,11 @@ profile: dbt_thelook
 seed-paths: ["seeds"]
 model-paths: ["models"]
 macro-paths: ["macros"]
+vars:
+  # Requer billing no BigQuery (MERGE não é permitido no sandbox)
+  enable_incremental: false
+  order_items_lookback_days: 14
+
 clean-targets:
   - "target"
   - "dbt_packages"
