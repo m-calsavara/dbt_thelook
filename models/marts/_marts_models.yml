@@ -3,6 +3,10 @@ version: 2
 models:
   - name: fct_order_items
     description: One row per order item, with cost and gross margin.
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('stg_order_items')
     columns:
       - name: order_item_id
         data_tests: [unique, not_null]
@@ -11,6 +15,10 @@ models:
 
   - name: fct_orders
     description: One row per order, with totals aggregated from its items.
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('stg_orders')
     columns:
       - name: order_id
         data_tests: [unique, not_null]
@@ -32,3 +40,31 @@ models:
     columns:
       - name: user_id
         data_tests: [unique, not_null]
+
+  - name: monthly_sales
+    description: >
+      One row per calendar month of order creation. Revenue, cost, margin, items
+      and customer counts only include revenue orders (not cancelled or returned).
+    columns:
+      - name: order_month
+        description: First day of the month the orders were created.
+        data_tests: [unique, not_null]
+      - name: is_current_month
+        description: True for the month in progress, whose numbers are still partial.
+      - name: order_count
+        description: All orders created in the month, whatever their status.
+      - name: customer_count
+        description: Distinct customers with at least one revenue order in the month.
+      - name: new_customer_count
+        description: Customers whose first order (any status) was in the month.
+      - name: revenue
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 0"
+      - name: avg_order_value
+        description: Revenue divided by revenue order count.
+      - name: return_rate
+        description: Returned orders divided by all orders in the month.
+      - name: cancellation_rate
+        description: Cancelled orders divided by all orders in the month.
