@@ -94,8 +94,19 @@ Other useful commands:
 ```bash
 dbt build --select staging          # staging layer only
 dbt build --select fct_order_items+ # one model and everything downstream
-dbt docs generate && dbt docs serve # browse the documentation and lineage
 ```
+
+### Documentation site
+
+The docs site shows every model, its columns, tests and SQL, plus model-level and column-level lineage:
+
+```bash
+dbt compile --static-analysis strict --generate-info-schema  # metadata + column lineage
+dbt docs generate --no-compile                               # build the static site in target/
+dbt docs serve --port 8080                                   # open http://127.0.0.1:8080
+```
+
+`target/` is a self-contained static site, but it also holds compiled SQL. Review it before you host it anywhere public.
 
 ## Configuration
 
