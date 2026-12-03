@@ -1,12 +1,134 @@
-# 🥪 The Jaffle Shop 🦘
+# dbt_thelook
 
-_powered by the dbt Fusion engine_
+A dbt project that turns the public **TheLook eCommerce** dataset into analytics-ready tables on BigQuery.
 
-Welcome! This is a sandbox project for exploring the basic functionality of Fusion. It's based on a fictional restaurant called the Jaffle Shop that serves [jaffles](https://en.wikipedia.org/wiki/Pie_iron).
+TheLook is a fictional online clothing store published by Google at `bigquery-public-data.thelook_ecommerce`. It is regenerated daily, so it behaves like a live source.
 
-To get started:
-1. Set up your database connection in `~/.dbt/profiles.yml`. If you got here by running `dbt init`, you should already be good to go.
-2. Run `dbt build`. That's it!
+## How it works
 
-> [!NOTE]
-> If you're brand-new to dbt, we recommend starting with the [dbt Learn](https://learn.getdbt.com/) platform. It's a free, interactive way to learn dbt, and it's a great way to get started if you're new to the tool.
+The project has two layers:
+
+```
+bigquery-public-data.thelook_ecommerce        staging (views)          marts (tables)
+
+orders ──────────────────────────────► stg_orders ─────────────────────────► fct_orders ──► dim_users
+order_items ─────────────────────────► stg_order_items ──┐                       ▲              ▲
+products ────────────────────────────► stg_products ─────┴──► fct_order_items ───┘              │
+                                       stg_products ─────────► dim_products                     │
+users ───────────────────────────────► stg_users ───────────────────────────────────────────────┘
+```
+
+### Staging (`models/staging`, built as views)
+
+There is one model per source table. These models only select columns and rename them, for example `id` → `order_item_id`. They apply no business logic, so they stay cheap and easy to trust.
+
+| Model | Grain |
+|---|---|
+| `stg_orders` | one row per order |
+| `stg_order_items` | one row per order item |
+| `stg_products` | one row per product |
+| `stg_users` | one row per customer |
+
+The sources are declared in `models/staging/__sources.yml`.
+
+### Marts (`models/marts`, built as tables)
+
+These are the business-facing models, ready for BI tools and ad-hoc analysis.
+
+| Model | Grain | What it adds |
+|---|---|---|
+| `fct_order_items` | one row per order item | product cost, `gross_margin`, `is_revenue` flag |
+| `fct_orders` | one row per order | item count, order amount, cost and gross margin aggregated from items |
+| `dim_products` | one row per product | `unit_margin` and `unit_margin_pct` |
+| `dim_users` | one row per customer | first/last order date, order counts, `lifetime_value` |
+
+**Revenue rule:** an item or order with status `Cancelled` or `Returned` is not revenue (`is_revenue = false`). `lifetime_value` in `dim_users` only counts orders that are revenue.
+
+### Data tests
+
+The tests are defined in `_stg_models.yml` and `_marts_models.yml`:
+
+- primary keys are `unique` and `not_null` in every model
+- `relationships` checks: every item has a valid order and product, and every order has a valid customer
+- `accepted_values` on order status
+
+## Getting started
+
+### Prerequisites
+
+- [dbt Fusion](https://docs.getdbt.com/docs/fusion) (developed with 2.0.x)
+- A Google Cloud project with BigQuery enabled
+- The `gcloud` CLI, authenticated with `gcloud auth application-default login`
+
+### Profile
+
+Add this to `~/.dbt/profiles.yml`, replacing the project id:
+
+```yaml
+dbt_thelook:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      database: <your-gcp-project-id>
+      schema: dbt_dev
+      location: US   # the public dataset is in the US multi-region
+      threads: 16
+```
+
+### Run
+
+```bash
+dbt deps        # install dbt_utils
+dbt build       # build all models and run all tests
+```
+
+Other useful commands:
+
+```bash
+dbt build --select staging          # staging layer only
+dbt build --select fct_order_items+ # one model and everything downstream
+dbt docs generate && dbt docs serve # browse the documentation and lineage
+```
+
+## Configuration
+
+These variables are set in `dbt_project.yml`:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `enable_incremental` | `false` | Build `fct_order_items` as an incremental model instead of a table |
+| `order_items_lookback_days` | `14` | Days reprocessed on each incremental run |
+
+### About the incremental mode
+
+`fct_order_items` contains incremental logic: it merges on `order_item_id` and is partitioned by day of `created_at`. The logic is **off by default**, because the BigQuery sandbox (a project without billing) does not allow `MERGE`. With billing enabled, turn it on:
+
+```bash
+dbt build --vars '{enable_incremental: true}'
+```
+
+The lookback window exists because of two quirks in the source data:
+
+- an item's status can change up to ~10 days after it is created, and cancellations have no timestamp
+- the generated data includes timestamps in the future
+
+A simple `created_at > max(created_at)` filter would therefore miss updates. Instead, each run reprocesses the last `order_items_lookback_days` days, counted back from the latest `created_at` already loaded, and the merge overwrites those rows.
+
+## Project structure
+
+```
+dbt_thelook/
+├── dbt_project.yml
+├── packages.yml
+└── models/
+    ├── staging/
+    │   ├── __sources.yml
+    │   ├── _stg_models.yml
+    │   └── stg_*.sql
+    └── marts/
+        ├── _marts_models.yml
+        ├── dim_*.sql
+        └── fct_*.sql
+```
