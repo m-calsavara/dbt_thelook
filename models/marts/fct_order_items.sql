@@ -1,10 +1,15 @@
+{% set incremental_enabled = var('enable_incremental', false) %}
+
 {{
     config(
-        materialized=('incremental' if var('enable_incremental', false) else 'table'),
+        materialized=('incremental' if incremental_enabled else 'table'),
         incremental_strategy='merge',
         unique_key='order_item_id',
         on_schema_change='append_new_columns',
-        partition_by={'field': 'created_at', 'data_type': 'timestamp', 'granularity': 'day'},
+        partition_by=(
+            {'field': 'created_at', 'data_type': 'timestamp', 'granularity': 'day'}
+            if incremental_enabled else none
+        ),
         cluster_by=['order_id']
     )
 }}
@@ -12,6 +17,9 @@
 -- Incremental is off by default: the BigQuery sandbox (no billing) does not
 -- allow MERGE. With billing enabled, set `enable_incremental: true` in
 -- dbt_project.yml (vars) or run with --vars '{enable_incremental: true}'.
+--
+-- Partitioning is tied to the same flag: the sandbox expires partitions older
+-- than 60 days, which would silently delete most of the history.
 --
 -- An item's status can change up to ~10 days after creation (shipped,
 -- delivered, returned, or cancelled with no timestamp). So each run

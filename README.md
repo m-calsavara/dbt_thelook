@@ -12,6 +12,8 @@ The project has two layers:
 bigquery-public-data.thelook_ecommerce        staging (views)          marts (tables)
 
 orders ──────────────────────────────► stg_orders ─────────────────────────► fct_orders ──► dim_users
+                                                                                  │              │
+                                                                                  └──► monthly_sales ◄┘
 order_items ─────────────────────────► stg_order_items ──┐                       ▲              ▲
 products ────────────────────────────► stg_products ─────┴──► fct_order_items ───┘              │
                                        stg_products ─────────► dim_products                     │
@@ -41,8 +43,9 @@ These are the business-facing models, ready for BI tools and ad-hoc analysis.
 | `fct_orders` | one row per order | item count, order amount, cost and gross margin aggregated from items |
 | `dim_products` | one row per product | `unit_margin` and `unit_margin_pct` |
 | `dim_users` | one row per customer | first/last order date, order counts, `lifetime_value` |
+| `monthly_sales` | one row per month | orders, items, customers, new customers, revenue, margin, avg order value, return and cancellation rates |
 
-**Revenue rule:** an item or order with status `Cancelled` or `Returned` is not revenue (`is_revenue = false`). `lifetime_value` in `dim_users` only counts orders that are revenue.
+**Revenue rule:** an item or order with status `Cancelled` or `Returned` is not revenue (`is_revenue = false`). `lifetime_value` in `dim_users` and the revenue metrics in `monthly_sales` only count orders that are revenue. In `monthly_sales`, orders belong to the month they were created, and `is_current_month` marks the month whose numbers are still partial.
 
 ### Data tests
 
@@ -51,6 +54,8 @@ The tests are defined in `_stg_models.yml` and `_marts_models.yml`:
 - primary keys are `unique` and `not_null` in every model
 - `relationships` checks: every item has a valid order and product, and every order has a valid customer
 - `accepted_values` on order status
+- `equal_rowcount`: each fact table has exactly as many rows as its staging model
+- `monthly_sales.revenue` is never negative
 
 ## Getting started
 
@@ -103,7 +108,7 @@ These variables are set in `dbt_project.yml`:
 
 ### About the incremental mode
 
-`fct_order_items` contains incremental logic: it merges on `order_item_id` and is partitioned by day of `created_at`. The logic is **off by default**, because the BigQuery sandbox (a project without billing) does not allow `MERGE`. With billing enabled, turn it on:
+`fct_order_items` contains incremental logic: it merges on `order_item_id` and is partitioned by day of `created_at`. The logic is **off by default**, because the BigQuery sandbox (a project without billing) does not allow `MERGE`. Partitioning is turned off along with it, because the sandbox deletes partitions older than 60 days, which would silently drop most of the history. With billing enabled, turn it on:
 
 ```bash
 dbt build --vars '{enable_incremental: true}'
